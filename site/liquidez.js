@@ -90,7 +90,18 @@ function signedFrom(st){
     return m.signo*e.z;
   });
 }
+// Mientras el usuario no toque nada, se muestran los valores calculados en Python
+// (los z guardados vienen redondeados a 2 decimales y recalcularlos movía el puntaje 0,1).
+let touched=false;
 function evalState(st){
+  if(!touched && L && L.score!=null){
+    const ap={}; (L.entradas||[]).forEach(e=>{ ap[e.id]=e.aporte; });
+    const f=L.fondeo||{};
+    return {n:L.n_entradas, score:L.score, score_sin_fondeo:L.score_sin_fondeo, fondeo_pts:L.fondeo_pts,
+            x_base:L.x_base, x_fondeo:L.x_fondeo, x_total:L.x_total,
+            aportes:META.map(m=>ap[m.id]??null), aporte_sofr:f.aporte_sofr_iorb, aporte_reservas:f.aporte_reservas,
+            reg:regimenDe(L.score)};
+  }
   const out=calcular(signedFrom(st), st.sofr_iorb_pb, st.colchon_pct);
   return Object.assign({reg:regimenDe(out.score)}, out);
 }
@@ -406,6 +417,7 @@ function renderSliders(){
   box.onchange=onSlider;
 }
 function onSlider(ev){
+  touched=true;
   const t=ev.target;
   if(t.dataset.tog){
     const id=t.dataset.tog;
@@ -447,6 +459,7 @@ function renderEscenarios(out){
   box.onclick=ev=>{
     const n=ev.target.closest('.esc'); if(!n) return;
     const e=list[+n.dataset.i];
+    if(!(e.id==='hoy'||e.nombre==='Hoy')) touched=true;
     state.escenario=e.nombre;
     META.forEach(m=>{
       const z=e.z?e.z[m.id]:null;
