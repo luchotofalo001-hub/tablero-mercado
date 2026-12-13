@@ -546,7 +546,7 @@ def escenarios_fijos(hoy_inputs, hoy_fondeo):
 # ---------- orquestación ----------
 ENTRADAS_META = [
     # id, grupo, nombre, detalle, signo, modo: 'chg13' o 'nivel'
-    ("m2", "liquidez", "M2 global aprox. a tipo de cambio fijo (EE.UU. + zona euro + China + Japón)",
+    ("m2", "liquidez", "M2 global aprox. a tipo de cambio fijo (EE.UU. + zona euro + Japón)",
      "Variación a 13 semanas · Fed H.6, BCE, BoJ, NBS · TC fijo 2024", 1, "chg13"),
     ("liq_neta", "liquidez", "Liquidez neta de EE.UU.",
      "Variación a 13 semanas · balance de la Fed − caja del Tesoro − repo inverso", 1, "chg13"),
@@ -653,6 +653,7 @@ def recolectar():
     m2g, m2_comps, m2_nota = X.m2_global(m2 if m2 is not None else None)
     if m2g is not None:
         m2, m2_src = m2g, "M2 global TC fijo: " + " + ".join(m2_comps)
+        m2_nombre = "M2 global aprox. a tipo de cambio fijo (" + " + ".join(m2_comps) + ")"
     # activos bancarios (H.8) para el colchón
     try:
         activos = X.fed_h8_activos(_iter_series, _download_ddp)
@@ -710,6 +711,7 @@ def recolectar():
         m2w.attrs["last_obs"] = m2.attrs["last_obs"]
     series = {
         "m2": (m2w, m2_src, "chg13"),
+        "_m2_nombre": (None, m2_nombre if m2g is not None else None, None),
         "ccc_bb": (weekly(ccc_bb), ccc_src, "nivel"),
         "colchon": (colchon, "Reservas + repo inverso (H.4.1) / activos bancarios (H.8)", "nivel"),
         "tga_bn": (weekly(tga) if tga is not None else None, "H.4.1 TGA", "nivel"),
@@ -821,7 +823,8 @@ def construir(series):
             fecha_v = s_nivel.attrs["last_obs"]
         z_hoy.append((signo * zv) if activo else None)
         entradas.append({
-            "id": eid, "grupo": grupo, "nombre": nombre, "detalle": det,
+            "id": eid, "grupo": grupo,
+            "nombre": (series.get("_m2_nombre", (None, None))[1] or nombre) if eid == "m2" else nombre, "detalle": det,
             "signo": signo, "modo": modo, "activo": activo,
             "z": r2(zv), "valor": r2(valor) if valor is not None else None,
             "fecha": fecha_v.strftime("%Y-%m-%d") if fecha_v is not None else None,

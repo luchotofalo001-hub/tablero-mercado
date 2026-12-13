@@ -1,26 +1,26 @@
 {
-  "actualizado": "2026-12-13T22:55:40Z",
+  "actualizado": "2026-12-13T23:15:59Z",
   "fecha": "2026-12-13",
-  "score": 25.0,
-  "score_sin_fondeo": 25.0,
+  "score": 14.4,
+  "score_sin_fondeo": 14.4,
   "fondeo_pts": 0.0,
-  "regimen": "Ajuste",
-  "titulo": "AJUSTE DE LIQUIDEZ",
-  "subtitulo": "Entre 20 y 40 · 15.0 pts bajo neutral",
-  "al_proximo_regimen": 15.0,
-  "a_neutral": 15.0,
-  "x_base": -0.675,
+  "regimen": "Sequía",
+  "titulo": "SEQUÍA DE LIQUIDEZ",
+  "subtitulo": "Banda más baja · 5.6 pts bajo ajuste",
+  "al_proximo_regimen": 5.6,
+  "a_neutral": 25.6,
+  "x_base": -1.064,
   "x_fondeo": -0.0,
-  "x_total": -0.675,
-  "n_entradas": 5,
-  "correl_13s": 0.57,
+  "x_total": -1.064,
+  "n_entradas": 8,
+  "correl_13s": 0.27,
   "ndx_ultimo": 26312.8,
   "ndx_fecha": "2026-12-13",
   "entradas": [
     {
       "id": "m2",
       "grupo": "liquidez",
-      "nombre": "M2 global aprox. a tipo de cambio fijo (EE.UU. + zona euro + China + Japón)",
+      "nombre": "M2 global aprox. a tipo de cambio fijo (EE.UU. + zona euro + Japón)",
       "detalle": "Variación a 13 semanas · Fed H.6, BCE, BoJ, NBS · TC fijo 2024",
       "signo": 1,
       "modo": "chg13",
@@ -90,7 +90,7 @@
       "fecha": "2026-12-11",
       "fuente": "Yahoo ^VIX",
       "manual": false,
-      "aporte": -0.37
+      "aporte": -0.15
     },
     {
       "id": "move",
@@ -105,7 +105,7 @@
       "fecha": "2026-12-11",
       "fuente": "Yahoo ^MOVE",
       "manual": false,
-      "aporte": 0.04
+      "aporte": 0.01
     },
     {
       "id": "hy",
@@ -114,13 +114,13 @@
       "detalle": "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2). Si no hay dato, queda fuera del promedio",
       "signo": -1,
       "modo": "nivel",
-      "activo": false,
-      "z": null,
-      "valor": null,
-      "fecha": null,
-      "fuente": null,
+      "activo": true,
+      "z": 2.21,
+      "valor": 3.76,
+      "fecha": "2026-12-10",
+      "fuente": "FRED BAMLH0A0HYM2",
       "manual": false,
-      "aporte": null
+      "aporte": -0.22
     },
     {
       "id": "ccc_bb",
@@ -129,13 +129,13 @@
       "detalle": "ICE BofA CCC − BB OAS (FRED BAMLH0A3HYC − BAMLH0A1HYBB)",
       "signo": -1,
       "modo": "nivel",
-      "activo": false,
-      "z": null,
-      "valor": null,
-      "fecha": null,
-      "fuente": null,
+      "activo": true,
+      "z": 3.04,
+      "valor": 11.54,
+      "fecha": "2026-12-10",
+      "fuente": "FRED BAMLH0A3HYC − BAMLH0A1HYBB",
       "manual": false,
-      "aporte": null
+      "aporte": -0.3
     },
     {
       "id": "stlfsi",
@@ -144,13 +144,13 @@
       "detalle": "STLFSI4",
       "signo": -1,
       "modo": "nivel",
-      "activo": false,
-      "z": null,
-      "valor": null,
-      "fecha": null,
-      "fuente": null,
+      "activo": true,
+      "z": 0.66,
+      "valor": -0.45,
+      "fecha": "2026-12-04",
+      "fuente": "FRED STLFSI4",
       "manual": false,
-      "aporte": null
+      "aporte": -0.07
     }
   ],
   "fondeo": {
@@ -174,7 +174,7 @@
       "texto_delta": "+10.000M",
       "estado": "Verificado (NY Fed)",
       "dic": true,
-      "score_si": 25.3
+      "score_si": 14.6
     },
     {
       "fecha": "15-dic",
@@ -191,7 +191,7 @@
       "texto_delta": "hasta +12.500M",
       "estado": "Tentativo (Tesoro)",
       "dic": true,
-      "score_si": 25.4
+      "score_si": 14.7
     },
     {
       "fecha": "17 y 22-dic",
@@ -199,7 +199,7 @@
       "delta_bn": 0.0,
       "texto_delta": "≈ 0",
       "estado": "Tentativo (Tesoro)",
-      "score_si": 25.0
+      "score_si": 14.4
     },
     {
       "fecha": "~30-dic",
@@ -216,7 +216,7 @@
       "texto_delta": "-44.500M",
       "estado": "Supuesto oficial (Tesoro)",
       "dic": true,
-      "score_si": 23.6
+      "score_si": 13.4
     },
     {
       "fecha": "26-27-ene",
@@ -233,14 +233,14 @@
       "texto_delta": "−150.000M",
       "estado": "Supuesto oficial (Tesoro)",
       "acumula_dic": true,
-      "score_si": 19.9,
+      "score_si": 10.9,
       "nota": "con lo de diciembre ya cumplido"
     }
   ],
   "agenda_meta": {
     "dic_total_bn": -22.0,
-    "score_dic_total": 24.3,
-    "score_mas_100": 28.2,
+    "score_dic_total": 13.9,
+    "score_mas_100": 16.7,
     "tga_bn": 823.0
   },
   "curvas": {
@@ -309,15 +309,15 @@
         "amplitud": null,
         "vix": 1.49,
         "move": -0.15,
-        "hy": null,
-        "ccc_bb": null,
-        "stlfsi": null
+        "hy": 2.21,
+        "ccc_bb": 3.04,
+        "stlfsi": 0.66
       },
       "sofr_iorb_pb": 0.0,
       "colchon_pct": 11.564,
       "nota": "valores en vivo",
-      "score": 25.0,
-      "score_sin_fondeo": 25.0
+      "score": 14.3,
+      "score_sin_fondeo": 14.3
     },
     {
       "id": "agresivo_y_desordenado",
@@ -403,7 +403,7 @@
   "hitos": [
     {
       "fecha": "2017-07-05",
-      "score": 67.8,
+      "score": 68.1,
       "etiqueta": "2017: Pipo Score 60-75"
     },
     {
@@ -413,23 +413,26 @@
     },
     {
       "fecha": "2022-07-06",
-      "score": 4.8,
+      "score": 7.0,
       "etiqueta": "Pisos 2022: Pipo Score < 20"
     },
     {
       "fecha": "2026-12-13",
-      "score": 25.0,
+      "score": 14.4,
       "etiqueta": "Hoy"
     }
   ],
   "fuentes": [
     "M2 global TC fijo: EE.UU. + zona euro + Japón",
+    "FRED BAMLH0A3HYC − BAMLH0A1HYBB",
     "Reservas + repo inverso (H.4.1) / activos bancarios (H.8)",
     "H.4.1 TGA",
     "WALCL − WTREGEN − RRPONTSYD (billions USD)",
     "Fed H.10 BRD",
     "Yahoo ^VIX",
     "Yahoo ^MOVE",
+    "FRED BAMLH0A0HYM2",
+    "FRED STLFSI4",
     "H.4.1 RBFRB",
     "NY Fed SOFR",
     "Fed PRates IORB+IOER",
