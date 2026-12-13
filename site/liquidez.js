@@ -15,6 +15,7 @@ const META=[
   {id:'vix',grupo:'estres',signo:-1,modo:'nivel'},
   {id:'move',grupo:'estres',signo:-1,modo:'nivel'},
   {id:'hy',grupo:'estres',signo:-1,modo:'nivel'},
+  {id:'ccc_bb',grupo:'estres',signo:-1,modo:'nivel'},
   {id:'stlfsi',grupo:'estres',signo:-1,modo:'nivel'}
 ];
 const GRP={
@@ -33,14 +34,17 @@ const phi=x=>0.5*(1+erf(x/Math.SQRT2));
 const scoreOf=x=>100*phi(x);
 function rh(x,n){ if(x==null||!isFinite(x)) return null; const p=10**n; return Math.sign(x)*Math.floor(Math.abs(x)*p+0.5)/p; }
 const r1=x=>rh(x,1), r2=x=>rh(x,2), r3=x=>rh(x,3);
-function fondeoX(pb,res){ const a=pb==null?0:-0.025*Math.max(0,+pb); const b=res==null?0:-Math.max(0,3- +res); return {x:a+b,a,b}; }
-function calcular(zSigned,pb,res){
-  const act=zSigned.filter(z=>z!=null&&isFinite(z));
-  const n=act.length, xb=n?act.reduce((s,z)=>s+z,0)/n:null;
-  const f=fondeoX(pb,res), xt=xb==null?null:xb+f.x;
+// Puntaje = 100·Φ(½·Liquidez − ½·Estrés − Fondeo). Fondeo: SOFR−IORB sobre 0 y colchón bajo 11%.
+function fondeoX(pb,col){ const a=pb==null?0:-0.025*Math.max(0,+pb); const b=col==null?0:-Math.min(0.375,0.125*Math.max(0,11- +col)); return {x:a+b,a,b}; }
+function calcular(zSigned,pb,col){
+  const L=[],S=[];
+  zSigned.forEach((z,i)=>{ if(z==null||!isFinite(z)) return; (META[i].grupo==='liquidez'?L:S).push(z); });
+  const nL=L.length,nS=S.length,n=nL+nS;
+  const xb=n?(nL?0.5*L.reduce((a,b)=>a+b,0)/nL:0)+(nS?0.5*S.reduce((a,b)=>a+b,0)/nS:0):null;
+  const f=fondeoX(pb,col), xt=xb==null?null:xb+f.x;
   const s=xt==null?null:scoreOf(xt), s0=xb==null?null:scoreOf(xb);
-  const aportes=zSigned.map(z=>z==null||!n?null:z/n);
-  return {n,x_base:xb,x_fondeo:f.x,x_total:xt,score:s,score_sin_fondeo:s0,
+  const aportes=zSigned.map((z,i)=>{ if(z==null||!isFinite(z)) return null; const k=META[i].grupo==='liquidez'?nL:nS; return k?0.5*z/k:null; });
+  return {n,nL,nS,x_base:xb,x_fondeo:f.x,x_total:xt,score:s,score_sin_fondeo:s0,
           fondeo_pts:(s==null||s0==null)?null:r1(r1(s)-r1(s0)),
           aportes,aporte_sofr:f.a,aporte_reservas:f.b};
 }
@@ -87,7 +91,7 @@ function signedFrom(st){
   });
 }
 function evalState(st){
-  const out=calcular(signedFrom(st), st.sofr_iorb_pb, st.reservas_t);
+  const out=calcular(signedFrom(st), st.sofr_iorb_pb, st.colchon_pct);
   return Object.assign({reg:regimenDe(out.score)}, out);
 }
 
@@ -393,9 +397,9 @@ function renderSliders(){
     <input type="range" min="-20" max="40" step="0.1" value="${state.sofr_iorb_pb??0}" data-f="sofr">
   </div>`;
   html+=`<div class="slider-row">
-    <div class="lab">Reservas bancarias en la Fed<small>Bajo el umbral “ample” (3,00 T) suma a la sequía</small></div>
-    <div class="val" id="val-res">$${fmt(state.reservas_t,2)}T</div>
-    <input type="range" min="2" max="4.5" step="0.01" value="${state.reservas_t??3}" data-f="res">
+    <div class="lab">Colchón de reservas<small>(reservas + repo inverso) / activos bancarios · bajo 11% suma a la sequía</small></div>
+    <div class="val" id="val-res">${fmt(state.colchon_pct,2)}%</div>
+    <input type="range" min="7" max="15" step="0.01" value="${state.colchon_pct??11}" data-f="res">
   </div></div>`;
   box.innerHTML=html;
   box.oninput=onSlider;
@@ -418,8 +422,8 @@ function onSlider(ev){
     state.sofr_iorb_pb=+t.value;
     $('#val-sofr').textContent=pm(state.sofr_iorb_pb,1)+' pb';
   } else if(t.dataset.f==='res'){
-    state.reservas_t=+t.value;
-    $('#val-res').textContent='$'+fmt(state.reservas_t,2)+'T';
+    state.colchon_pct=+t.value;
+    $('#val-res').textContent=fmt(state.colchon_pct,2)+'%';
   }
   const out=evalState(state);
   renderV1(out); renderAportes(out); renderEscenarios(out);
@@ -432,7 +436,7 @@ function renderEscenarios(out){
     // recompute live for Hoy; others keep stored score but we also recompute from their z
     const zmap=e.z||{};
     const signed=META.map(m=>zmap[m.id]==null?null:m.signo*zmap[m.id]);
-    const ev=e.id==='hoy'||e.nombre==='Hoy'?out:calcular(signed, e.sofr_iorb_pb, e.reservas_t);
+    const ev=e.id==='hoy'||e.nombre==='Hoy'?out:calcular(signed, e.sofr_iorb_pb, e.colchon_pct);
     const sc=r1(ev.score);
     const on=state.escenario===e.nombre || state.escenario===e.id;
     return `<div class="esc ${on?'on':''}" data-i="${i}">
@@ -449,7 +453,7 @@ function renderEscenarios(out){
       state.entradas[m.id]={z:z, activo:z!=null};
     });
     state.sofr_iorb_pb=e.sofr_iorb_pb;
-    state.reservas_t=e.reservas_t;
+    state.colchon_pct=e.colchon_pct;
     renderAll();
   };
 }
@@ -462,8 +466,8 @@ function renderAportes(out){
     const src=L.entradas.find(e=>e.id===m.id)||{};
     rows.push({nombre:src.nombre||m.id, ap, id:m.id});
   });
-  if(out.aporte_sofr) rows.push({nombre:'SOFR−IORB sobre 0', ap:out.aporte_sofr, id:'sofr'});
-  if(out.aporte_reservas) rows.push({nombre:'Colchón de reservas', ap:out.aporte_reservas, id:'res'});
+  rows.push({nombre:'SOFR−IORB sobre 0', ap:out.aporte_sofr||0, id:'sofr'});
+  rows.push({nombre:'Colchón de reservas', ap:out.aporte_reservas||0, id:'res'});
   rows.sort((a,b)=>a.ap-b.ap);
   const max=Math.max(0.15, ...rows.map(r=>Math.abs(r.ap)));
   $('#aportes').innerHTML=rows.map(r=>{
@@ -474,7 +478,7 @@ function renderAportes(out){
       <div class="tr"><i class="${cls}" style="${style}"></i></div>
       <div class="v ${cls}">${pm(r2(r.ap),2)}</div></div>`;
   }).join('');
-  $('#aportes-foot').textContent=`Aporte de cada variable al exponente de Φ (cada una pesa 1/${out.n} mientras falten variables). Rojo resta, verde suma.`;
+  $('#aportes-foot').textContent=`Aporte al exponente de Φ: cada variable de liquidez pesa ½·1/${out.nL}, cada una de estrés ½·1/${out.nS} (solo las que tienen dato). Rojo resta, verde suma.`;
 }
 
 function renderAll(){
@@ -484,6 +488,55 @@ function renderAll(){
   renderSliders();
   renderEscenarios(out);
   renderAportes(out);
+  renderExtras();
+}
+
+/* ---------- Agenda, curvas y bonos IA ---------- */
+function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function pb(n){ return n==null?'–':(n>0?'+':'')+n+' pb'; }
+function renderExtras(){
+  const ag=L.agenda||[], am=L.agenda_meta||{};
+  const ab=$('#agenda');
+  if(ab){
+    ab.innerHTML=`<table class="ptab"><thead><tr><th>Fecha</th><th>Evento</th><th class="r">Liquidez neta</th><th class="r">Score si se cumple</th><th class="r">Estado</th></tr></thead><tbody>${
+      ag.map(e=>`<tr><td>${esc(e.fecha)}</td><td>${esc(e.evento)}</td><td class="r">${esc(e.texto_delta)}</td><td class="r">${e.score_si==null?'—':fmt(e.score_si,1)+(e.nota?'*':'')}</td><td class="r">${esc(e.estado)}</td></tr>`).join('')
+    }</tbody></table>`;
+    $('#agenda-foot').textContent=`Diciembre suma ≈ ${fmt(am.dic_total_bn*1000,0)}M y llevaría el score de ${fmt(L.score,1)} a ${fmt(am.score_dic_total,1)}. +100.000M de liquidez neta → ${fmt(am.score_mas_100,1)} (efecto de 13 semanas). Colchón hoy ${fmt(L.fondeo.colchon_pct,2)}% vs umbral 11% (margen ≈ US$${fmt(L.fondeo.colchon_margen_bn*1000,0)}M). *Con lo de diciembre ya cumplido. Scores calculados con nuestro modelo; montos "hasta" son máximos. Calendario revisado a mano el 13-dic (Fed, NY Fed, Tesoro).`;
+  }
+  const c=L.curvas, cb=$('#curvas');
+  if(cb && c){
+    $('#curvas-fecha').textContent=c.fecha;
+    cb.innerHTML=`<table class="ptab"><thead><tr><th>Spread</th><th class="r">Nivel</th><th class="r">1 semana</th><th class="r">13 semanas</th><th>Estado</th></tr></thead><tbody>${
+      c.spreads.map(s=>`<tr><td>${s.spread}</td><td class="r ${s.nivel_pb<0?'neg':''}"><b>${pb(s.nivel_pb)}</b></td><td class="r">${s.chg_1s>0?'+':''}${s.chg_1s}</td><td class="r">${s.chg_13s>0?'+':''}${s.chg_13s}</td><td>${esc(s.estado)}</td></tr>`).join('')
+    }</tbody></table>`;
+    const t=c.tasas;
+    $('#curvas-foot').textContent=`Tasas al ${c.fecha}: 3 meses ${fmt(t['3m'],2)} · 2 años ${fmt(t['2y'],2)} · 5 años ${fmt(t['5y'],2)} · 10 años ${fmt(t['10y'],2)} · 30 años ${fmt(t['30y'],2)}. Cambios en pb, semanales de viernes. Fuente: ${c.fuente}. No entra al score.`;
+  }
+  fetch('data/bonos-ia.json?'+Date.now()).then(r=>r.json()).then(renderBonos).catch(()=>{});
+}
+function renderBonos(B){
+  const box=$('#bonos'); if(!box||!B) return;
+  const k=B.kpis;
+  $('#bonos-kpis').innerHTML=[
+    ['Spread medio vs 28-sep',pb(k.medio_vs_base),`mediana ${pb(k.mediana_vs_base)}`],
+    ['Cambio vs corte anterior',pb(k.cambio_vs_anterior),k.cambio_nota],
+    ['Bonos más anchos',k.mas_anchos,k.mas_anchos_nota],
+    ['Más lejos de la base',k.mas_lejos,k.mas_lejos_nota]
+  ].map(([a,b,c])=>`<div class="kpi"><small>${esc(a)}</small><b>${esc(b)}</b><span class="kpi-n">${esc(c)}</span></div>`).join('');
+  const f=n=>n==null?'–':Number(n).toLocaleString('es-AR');
+  box.innerHTML=`<table class="ptab"><thead><tr><th>Grupo</th><th class="r">28-sep (base)</th><th class="r">Cierre previo</th><th class="r">${esc(B.col_prev)}</th><th class="r">${esc(B.col_hoy)}</th><th class="r">Vs 28-sep</th><th class="r">Vs corte anterior</th></tr></thead><tbody>${
+    B.grupos.map(g=>`<tr class="${g.total?'tot':''}"><td>${g.total?'':`<i class="sq" style="background:${g.color}"></i>`}${esc(g.nombre)}</td><td class="r">${f(g.base)}</td><td class="r">${f(g.previo)}</td><td class="r">${f(g.prev)}</td><td class="r">${f(g.hoy)}</td><td class="r">${pb(g.vs_base)}</td><td class="r">${pb(g.vs_ant)}</td></tr>`).join('')
+  }</tbody></table>`;
+  const max=Math.max(...B.bonos.map(b=>b.vs_base));
+  let html='<p class="bars-h">Cada bono · barra = cambio del spread desde el 28-sep</p>', last='';
+  B.bonos.forEach(b=>{
+    const g=B.grupos.find(x=>x.id===b.grupo)||{};
+    if(b.grupo!==last){ html+=`<p class="bars-g">${esc(g.nombre)}</p>`; last=b.grupo; }
+    const h=b.hoy, hc=h>0?'neg':(h<0?'pos':'');
+    html+=`<div class="bb"><span class="bn">${esc(b.bono)}</span><span class="bt"><i style="width:${(b.vs_base/max*100).toFixed(1)}%;background:${g.color}"></i></span><span class="bv">+${b.vs_base} pb · hoy <b class="${hc}">${h>0?'+':''}${h}</b></span></div>`;
+  });
+  $('#bonos-bars').innerHTML=html;
+  $('#bonos-foot').textContent=B.fuente;
 }
 
 cargar(d=>{
@@ -495,7 +548,7 @@ cargar(d=>{
   state={
     entradas:{},
     sofr_iorb_pb:L.fondeo&&L.fondeo.sofr_iorb_pb,
-    reservas_t:L.fondeo&&L.fondeo.reservas_t,
+    colchon_pct:L.fondeo&&L.fondeo.colchon_pct,
     escenario:'Hoy'
   };
   (L.entradas||[]).forEach(e=>{ state.entradas[e.id]={z:e.z, activo:!!e.activo}; });

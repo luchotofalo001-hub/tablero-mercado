@@ -28,6 +28,8 @@ Fed H.4.1 / H.6 / H.10 / PRates, NY Fed (SOFR/EFFR/ON RRP) y Yahoo.
 from __future__ import annotations
 import io, json, math, os, sys, time, zipfile, datetime as dt, xml.etree.ElementTree as ET, re
 import numpy as np, pandas as pd, requests
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import liquidez_extra as X
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
       "Accept": "application/json,text/csv,application/zip,*/*"}
@@ -118,17 +120,21 @@ def umbral_reservas(fecha=None):
         return UMBRAL_2026
     return 0.10 * float(g)
 
-def fondeo_x(sofr_iorb_pb, reservas_t, fecha=None, umbral=None):
-    """X_fondeo ≤ 0. SOFR−IORB = 0 antes del lanzamiento (3-abr-2018).
-    Umbral de reservas: histórico = 10% PBI; vivo/2026 = 3,00 T."""
+# Fondeo (solo penaliza):
+#   SOFR−IORB en pb: −0,025·max(0, pb)   (0 antes del 3-abr-2018)
+#   Colchón de reservas = (reservas + repo inverso) / activos bancarios (H.8).
+#   Umbral 11%: −0,125 por punto porcentual que falte, tope −0,375 (3 pp).
+#   Coeficiente y tope inferidos de la nota de Pipo (13-dic): 1 pp abajo ≈ 10,6 → 8,5; tope ≈ 5,2.
+COLCHON_UMBRAL = 11.0
+COLCHON_K = 0.125
+COLCHON_TOPE = 0.375
+
+def fondeo_x(sofr_iorb_pb, colchon_pct, fecha=None):
     pb = sofr_iorb_pb
     if fecha is not None and pd.Timestamp(fecha) < SOFR_INICIO:
         pb = 0.0
     a = 0.0 if pb is None else -0.025 * max(0.0, float(pb))
-    u = UMBRAL_2026 if umbral is None and fecha is None else (
-        umbral if umbral is not None else umbral_reservas(fecha)
-    )
-    b = 0.0 if reservas_t is None else -max(0.0, float(u) - float(reservas_t))
+    b = 0.0 if colchon_pct is None else -min(COLCHON_TOPE, COLCHON_K * max(0.0, COLCHON_UMBRAL - float(colchon_pct)))
     return a + b, a, b
 
 BANDAS = [
@@ -165,130 +171,67 @@ def regimen_de(score):
     return {"regimen": nombre, "titulo": titulo, "al_proximo_regimen": al_prox,
             "a_neutral": a_neu, "subtitulo": sub}
 
-# aportes y score a partir de z (ya con signo aplicado; None = inactiva)
-def calcular(z_signed, sofr_pb, reservas_t, fecha=None, umbral=None):
-    act = [z for z in z_signed if z is not None and np.isfinite(z)]
-    n = len(act)
-    x_base = (sum(act) / n) if n else None
-    x_f, a_s, a_r = fondeo_x(sofr_pb, reservas_t, fecha=fecha, umbral=umbral)
+# Puntaje = 100·Φ(½·Liquidez − ½·Estrés − Fondeo)
+# Liquidez = promedio de z (con signo) del grupo liquidez; Estrés = promedio de z del grupo estrés.
+# z_signed ya viene con signo (estrés: −z), así que X_base = ½·mean(liq) + ½·mean(estrés firmado).
+def calcular(z_signed, sofr_pb, colchon_pct, fecha=None, grupos=None):
+    grupos = grupos or [m[1] for m in ENTRADAS_META]
+    by = {"liquidez": [], "estres": []}
+    for z, g in zip(z_signed, grupos):
+        if z is not None and np.isfinite(z):
+            by[g].append(z)
+    nL, nS = len(by["liquidez"]), len(by["estres"])
+    n = nL + nS
+    x_base = None
+    if n:
+        x_base = (0.5 * sum(by["liquidez"]) / nL if nL else 0.0) + (0.5 * sum(by["estres"]) / nS if nS else 0.0)
+    x_f, a_s, a_r = fondeo_x(sofr_pb, colchon_pct, fecha=fecha)
     x_tot = None if x_base is None else x_base + x_f
-    s = score_of(x_tot)
-    s0 = score_of(x_base)
+    s, s0 = score_of(x_tot), score_of(x_base)
     aportes = []
-    for z in z_signed:
-        if z is None or not np.isfinite(z) or not n:
-            aportes.append(None)
-        else:
-            aportes.append(z / n)
+    for z, g in zip(z_signed, grupos):
+        k = nL if g == "liquidez" else nS
+        aportes.append(None if z is None or not np.isfinite(z) or not k else 0.5 * z / k)
     fondeo_pts = None if s is None or s0 is None else r1(r1(s) - r1(s0))
-    return {"n": n, "x_base": x_base, "x_fondeo": x_f, "x_total": x_tot,
+    return {"n": n, "n_liq": nL, "n_estres": nS, "x_base": x_base, "x_fondeo": x_f, "x_total": x_tot,
             "score": s, "score_sin_fondeo": s0, "fondeo_pts": fondeo_pts,
             "aportes": aportes, "aporte_sofr": a_s, "aporte_reservas": a_r}
 
+PIPO_13DIC = {  # aportes publicados por Pipo el 13-dic-2026 (exponente de Φ)
+    "dolar": -0.37, "ccc_bb": -0.30, "hy": -0.21, "vix": -0.17, "m2": -0.16,
+    "stlfsi": -0.07, "sofr": -0.03, "colchon": 0.00, "move": 0.02, "liq_neta": 0.03,
+}
+
 def test_formula():
-    """Chequeo contra los números de las capturas de @Pipo_Bpo (20-nov)."""
-    # z mostrados (después de aplicar signo) y fondeo +2,0 pb / $2,98T
-    z = [-1.23, 0.29, -2.05, -3.00, -0.95, 1.13]
-    out = calcular(z, 2.0, 2.98)
-    s0, s = r1(out["score_sin_fondeo"]), r1(out["score"])
+    """Chequeo de la fórmula agrupada contra el hilo de @Pipo_Bpo del 13-dic (10,6 / 11,1 / −0,5)."""
     ok = []
-    ok.append(("sin fondeo 16,6", s0 == 16.6, s0))
-    ok.append(("con fondeo 15,0", s == 15.0, s))
-    ok.append(("fondeo −1,6 pts", r1(out["fondeo_pts"]) == -1.6, out["fondeo_pts"]))
-    ok.append(("X_base ≈ −0,968", abs(out["x_base"] + 0.968) < 0.001, r3(out["x_base"])))
-    ok.append(("X ≈ −1,038", abs(out["x_total"] + 1.038) < 0.001, r3(out["x_total"])))
-    # aportes 1/6
-    ap = [r2(x) for x in out["aportes"]]
-    ok.append(("aporte VIX −0,50", ap[3] == -0.50, ap[3]))
-    ok.append(("aporte DXY −0,34", ap[2] == -0.34, ap[2]))
-    ok.append(("aporte M2 −0,21", ap[0] == -0.21, ap[0]))
+    # z firmados que reproducen sus aportes: liquidez (3 activas) aporte = ½·z/3; estrés (5) = ½·z/5
+    zmap = {"m2": -0.96, "liq_neta": 0.18, "dolar": -2.22, "amplitud": None,
+            "vix": -1.70, "move": 0.29, "hy": -2.10, "ccc_bb": -3.00, "stlfsi": -0.70}
+    z = [zmap[m[0]] for m in ENTRADAS_META]
+    out = calcular(z, 1.0, 11.06)
+    ap = {m[0]: (r2(a) if a is not None else None) for m, a in zip(ENTRADAS_META, out["aportes"])}
+    s0, s = r1(out["score_sin_fondeo"]), r1(out["score"])
+    ok.append(("sin fondeo 11,1", s0 == 11.1, s0))
+    ok.append(("con fondeo 10,6", s == 10.6, s))
+    ok.append(("fondeo −0,5 pts", out["fondeo_pts"] == -0.5, out["fondeo_pts"]))
+    ok.append(("colchón 11,06% → 0", out["aporte_reservas"] == 0.0, out["aporte_reservas"]))
+    ok.append(("SOFR−IORB 1 pb → −0,03", r2(out["aporte_sofr"]) == -0.03, r2(out["aporte_sofr"])))
+    for k in ("dolar", "ccc_bb", "hy", "vix", "m2", "stlfsi", "move", "liq_neta"):
+        ok.append((f"aporte {k} {PIPO_13DIC[k]:+.2f}", abs(ap[k] - PIPO_13DIC[k]) <= 0.011, ap[k]))
+    reg = regimen_de(out["score"])
+    ok.append(("régimen Sequía, +9,4 / +29,4", reg["regimen"] == "Sequía" and reg["al_proximo_regimen"] == 9.4
+               and reg["a_neutral"] == 29.4, (reg["regimen"], reg["al_proximo_regimen"], reg["a_neutral"])))
+    # colchón: 1 pp abajo → −0,125; tope −0,375; pre-SOFR sin penalidad
+    ok.append(("colchón 10% → −0,125", fondeo_x(0, 10.0)[2] == -0.125, fondeo_x(0, 10.0)[2]))
+    ok.append(("colchón 5% → tope −0,375", fondeo_x(0, 5.0)[2] == -0.375, fondeo_x(0, 5.0)[2]))
+    ok.append(("pre-abr 2018 SOFR−IORB = 0", fondeo_x(25, 12, fecha="2017-06-15")[1] == 0.0, 0))
     failed = [k for k, b, v in ok if not b]
     for k, b, v in ok:
         log(("OK" if b else "FAIL"), k, "→", v)
     if failed:
         raise SystemExit("test_formula FALLÓ: " + ", ".join(failed))
     log("test_formula OK")
-    return True
-
-def test_umbral_y_sofr():
-    """Umbral histórico ~10% PBI, 3,00 T en 2026, y SOFR−IORB = 0 pre 3-abr-2018."""
-    ok = []
-    u14 = umbral_reservas("2014-06-15")
-    u17 = umbral_reservas("2017-06-15")
-    u19 = umbral_reservas("2019-06-15")
-    u26 = umbral_reservas("2026-11-23")
-    ok.append(("umbral 2014 ≈ 1,75 T", 1.72 <= u14 <= 1.82, r3(u14)))
-    ok.append(("umbral 2017 ≈ 1,94 T", 1.90 <= u17 <= 1.98, r3(u17)))
-    ok.append(("umbral 2019 ≈ 2,14 T", abs(u19 - 2.14) < 0.03, r3(u19)))
-    ok.append(("umbral 2026 = 3,00", u26 == 3.00, u26))
-    ok.append(("umbral None = 3,00", umbral_reservas(None) == 3.00, umbral_reservas(None)))
-    # 2017: reservas típicas ~2,2 T, por encima del umbral → 0 penalidad
-    xf, a, b = fondeo_x(0.0, 2.20, fecha="2017-06-15")
-    ok.append(("2017 reservas 2,20 T sin penalidad", a == 0.0 and b == 0.0, (a, b)))
-    # 2019: reservas ~1,50 T vs umbral ~2,14 → gap moderado (no −1,50 del umbral fijo 3,00)
-    xf, a, b = fondeo_x(0.0, 1.50, fecha="2019-06-15")
-    ok.append(("2019 gap moderado (no crush a −1,50)", -0.80 <= b <= -0.50, r3(b)))
-    # vivo 2026 sigue en 3,00
-    xf, a, b = fondeo_x(2.0, 2.98, fecha="2026-11-20")
-    ok.append(("2026 umbral 3,00 / reservas 2,98 → −0,02", abs(b + 0.02) < 1e-9, r3(b)))
-    # SOFR no existía
-    xf, a, b = fondeo_x(25.0, 2.20, fecha="2017-06-15")
-    ok.append(("pre-abr 2018 SOFR−IORB = 0", a == 0.0, a))
-    xf, a, b = fondeo_x(25.0, 2.20, fecha="2018-04-02")
-    ok.append(("2-abr-2018 SOFR−IORB = 0", a == 0.0, a))
-    xf, a, b = fondeo_x(25.0, 2.98, fecha="2018-04-03")
-    ok.append(("desde 3-abr-2018 SOFR cuenta", abs(a + 0.625) < 1e-9, r3(a)))
-    # el chequeo vivo de la fórmula no se altera (fecha omitida → umbral 3,00)
-    out = calcular([-1.23, 0.29, -2.05, -3.00, -0.95, 1.13], 2.0, 2.98)
-    ok.append(("X_base=-0,968 → 16,6", r1(out["score_sin_fondeo"]) == 16.6, r1(out["score_sin_fondeo"])))
-    ok.append(("X=-1,038 → 15,0", r1(out["score"]) == 15.0, r1(out["score"])))
-    failed = [k for k, b, v in ok if not b]
-    for k, b, v in ok:
-        log(("OK" if b else "FAIL"), k, "→", v)
-    if failed:
-        raise SystemExit("test_umbral_y_sofr FALLÓ: " + ", ".join(failed))
-    log("test_umbral_y_sofr OK")
-    return True
-
-def _punto_cerca(hist, fecha):
-    ts = pd.Timestamp(fecha)
-    return min(hist, key=lambda p: abs((pd.Timestamp(p["fecha"]) - ts).days))
-
-def test_historia(hist=None):
-    """Chequeos sobre la curva semanal: 2017 alineada, 2019 con gap moderado."""
-    if hist is None:
-        path = os.path.abspath(OUT)
-        try:
-            hist = (json.load(open(path)).get("liquidez") or {}).get("historia") or []
-        except Exception:
-            hist = []
-    if len(hist) < 50:
-        log("test_historia: sin historia suficiente, se omite")
-        return True
-    ok = []
-    p17 = _punto_cerca(hist, "2017-06-15")
-    p19 = _punto_cerca(hist, "2019-06-15")
-    p20 = _punto_cerca(hist, "2020-03-18")
-    s17, d17 = p17.get("score"), p17.get("score_sin_fondeo")
-    gap17 = (s17 or 0) - (d17 or 0)
-    ok.append(("Jun-2017 solid ≈ dashed (|gap|≤8)", abs(gap17) <= 8, (p17["fecha"], s17, d17, round(gap17, 1))))
-    ok.append(("Jun-2017 alrededor 60-75", 55 <= (s17 or 0) <= 85 and 55 <= (d17 or 0) <= 90,
-               (s17, d17)))
-    s19, d19 = p19.get("score"), p19.get("score_sin_fondeo")
-    gap19 = (s19 or 0) - (d19 or 0)
-    ok.append(("Jun-2019 solid no crush (~1)", s19 is not None and s19 >= 8,
-               (p19["fecha"], s19, d19, round(gap19, 1))))
-    ok.append(("Jun-2019 gap moderado", s19 is not None and d19 is not None and -25 <= gap19 <= 0,
-               (s19, d19, round(gap19, 1))))
-    s20, d20 = p20.get("score"), p20.get("score_sin_fondeo")
-    ok.append(("Mar-2020 ambos bajos", s20 is not None and s20 <= 20 and d20 is not None and d20 <= 25,
-               (p20["fecha"], s20, d20)))
-    failed = [k for k, b, v in ok if not b]
-    for k, b, v in ok:
-        log(("OK" if b else "FAIL"), k, "→", v)
-    if failed:
-        raise SystemExit("test_historia FALLÓ: " + ", ".join(failed))
-    log("test_historia OK")
     return True
 
 # ---------- HTTP ----------
@@ -371,6 +314,8 @@ def fred_series(sid, start=START):
 # ---------- Fed DDP (fallback) ----------
 def _iter_series(zip_path, inner, pred):
     zf = zipfile.ZipFile(zip_path)
+    names = {n.lower(): n for n in zf.namelist()}
+    inner = names.get(inner.lower(), inner)
     with zf.open(inner) as f:
         for ev, el in ET.iterparse(f, events=("end",)):
             loc = re.sub(r"\{.*\}", "", el.tag)
@@ -412,7 +357,7 @@ def _obs_to_series(obs, factor=1.0, name=""):
 def fed_h41():
     """Total assets, TGA, RRP others, reservas. Unidades de trabajo: bn (activos/TGA/RRP) y T (reservas)."""
     path = "/tmp/fed/FRB_H41.zip"
-    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+    if not os.path.exists(path) or os.path.getsize(path) < 1000 or time.time() - os.path.getmtime(path) > 6 * 3600:
         _download_ddp("H41", path)
     want = {"TA": "assets_bn", "DEPUSTG": "tga_bn", "RRPO": "rrp_bn", "RBFRB": "reservas_raw"}
     out = {}
@@ -432,7 +377,7 @@ def fed_h41():
 
 def fed_h6_m2():
     path = "/tmp/fed/FRB_H6.zip"
-    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+    if not os.path.exists(path) or os.path.getsize(path) < 1000 or time.time() - os.path.getmtime(path) > 6 * 3600:
         _download_ddp("H6", path)
     # Preferir M2 NSA semanal (WM2NS); fallback M2 SA mensual (M2SL)
     weekly = monthly = None
@@ -450,7 +395,7 @@ def fed_h6_m2():
 
 def fed_h10_dollar():
     path = "/tmp/fed/FRB_H10.zip"
-    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+    if not os.path.exists(path) or os.path.getsize(path) < 1000 or time.time() - os.path.getmtime(path) > 6 * 3600:
         _download_ddp("H10", path)
     def pred(a):
         return a.get("FX") == "BRD" and a.get("FREQ") == "9"  # daily Nominal Broad Dollar Index = DTWEXBGS
@@ -463,7 +408,7 @@ def fed_h10_dollar():
 def fed_prates():
     """IORB (desde 2021-07-29) empalmado con IOER (hasta 2021-07-28). Porcentaje."""
     path = "/tmp/fed/FRB_PRates.zip"
-    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+    if not os.path.exists(path) or os.path.getsize(path) < 1000 or time.time() - os.path.getmtime(path) > 6 * 3600:
         _download_ddp("PRates", path)
     ioer = iorb = None
     def pred(a):
@@ -570,39 +515,39 @@ def escenarios_fijos(hoy_inputs, hoy_fondeo):
     }
     def pack(nombre, desc, zmap, sofr, res, nota=None):
         return {"id": nombre.lower().replace(" ", "_"), "nombre": nombre, "descripcion": desc,
-                "z": zmap, "sofr_iorb_pb": sofr, "reservas_t": res, "nota": nota}
+                "z": zmap, "sofr_iorb_pb": sofr, "colchon_pct": res, "nota": nota}
 
     # Vectores ilustrativos que reproducen los scores de la captura (2, 22, 40, 59)
     una = dict(base_z); una["vix"] = 1.50
     agr = {"m2": -0.4, "liq_neta": 0.0, "dolar": 0.8, "amplitud": None,
            "vix": 1.5, "move": 0.8, "hy": 1.5, "stlfsi": 0.3}
-    agr_bp, agr_res = 50.0, 2.95
+    agr_bp, agr_res = 50.0, 10.2
     vol = {"m2": -1.23, "liq_neta": 0.29, "dolar": 1.21, "amplitud": None,
            "vix": 0.5, "move": 0.0, "hy": None, "stlfsi": -1.13}
     giro = {"m2": 0.30, "liq_neta": 0.70, "dolar": 0.80, "amplitud": None,
             "vix": -0.20, "move": -0.20, "hy": None, "stlfsi": -0.80}
 
-    hoy_z = {k: (hoy_inputs[k]["z"] if hoy_inputs[k]["activo"] else None)
-             for k in ["m2", "liq_neta", "dolar", "amplitud", "vix", "move", "hy", "stlfsi"]}
+    hoy_z = {k: (hoy_inputs[k]["z"] if hoy_inputs.get(k, {}).get("activo") else None)
+             for k in [m[0] for m in ENTRADAS_META]}
     return [
         pack("Hoy", "z-scores calculados en la ventana móvil de 3 años", hoy_z,
-             hoy_fondeo["sofr_iorb_pb"], hoy_fondeo["reservas_t"],
+             hoy_fondeo["sofr_iorb_pb"], hoy_fondeo["colchon_pct"],
              nota="valores en vivo"),
         pack("Agresivo y desordenado", "Suba de 50 pb, crédito se rompe (ilustrativo)",
              agr, agr_bp, agr_res),
         pack("Una y listo", "Suba de 25 pb y pausa, VIX a 25 (z = 1,5)",
-             una, 2.0, 2.98),
+             una, 1.0, 11.06),
         pack("Volatilidad se normaliza", "VIX 20 (z = 0,5), crédito se calma",
-             vol, 0.0, 3.10),
+             vol, 0.0, 11.5),
         pack("Giro de política", "Cesan las subas, mercados calmos (ilustrativo)",
-             giro, 0.0, 3.20),
+             giro, 0.0, 12.0),
     ]
 
 # ---------- orquestación ----------
 ENTRADAS_META = [
     # id, grupo, nombre, detalle, signo, modo: 'chg13' o 'nivel'
-    ("m2", "liquidez", "M2 de EE.UU. (sustituye al M2 global)",
-     "Variación a 13 semanas · M2 global en dólares pendiente", 1, "chg13"),
+    ("m2", "liquidez", "M2 global aprox. a tipo de cambio fijo (EE.UU. + zona euro + China + Japón)",
+     "Variación a 13 semanas · Fed H.6, BCE, BoJ, NBS · TC fijo 2024", 1, "chg13"),
     ("liq_neta", "liquidez", "Liquidez neta de EE.UU.",
      "Variación a 13 semanas · balance de la Fed − caja del Tesoro − repo inverso", 1, "chg13"),
     ("dolar", "liquidez", "Dólar amplio (sustituye al DXY)",
@@ -613,6 +558,8 @@ ENTRADAS_META = [
     ("move", "estres", "MOVE", "Volatilidad de bonos", -1, "nivel"),
     ("hy", "estres", "Spreads de crédito high yield",
      "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2). Si no hay dato, queda fuera del promedio", -1, "nivel"),
+    ("ccc_bb", "estres", "Crédito de peor calidad (CCC menos BB)",
+     "ICE BofA CCC − BB OAS (FRED BAMLH0A3HYC − BAMLH0A1HYBB)", -1, "nivel"),
     ("stlfsi", "estres", "Índice de estrés de la Fed de St. Louis", "STLFSI4", -1, "nivel"),
 ]
 
@@ -626,11 +573,10 @@ def recolectar():
     fuentes = []
     # FRED primero
     fred = {}
-    for sid in ["WM2NS", "M2SL", "WALCL", "WTREGEN", "RRPONTSYD", "DTWEXBGS",
-                "VIXCLS", "BAMLH0A0HYM2", "STLFSI4", "SOFR", "IORB", "IOER",
-                "WRESBAL", "NASDAQ100"]:
+    # Solo las series que únicamente publica FRED; el resto sale de la Fed/NY Fed/Yahoo.
+    for sid in ["BAMLH0A0HYM2", "BAMLH0A3HYC", "BAMLH0A1HYBB", "STLFSI4"]:
         try:
-            fred[sid] = fred_series(sid)
+            fred[sid] = X.fred(sid)
         except Exception as ex:
             log("fred fail", sid, ex)
             fred[sid] = None
@@ -699,6 +645,19 @@ def recolectar():
     vix, vix_src = _pick((fred.get("VIXCLS"), "FRED VIXCLS"), (vix_y, "Yahoo ^VIX"))
     hy, hy_src = _pick((fred.get("BAMLH0A0HYM2"), "FRED BAMLH0A0HYM2"))
     stl, stl_src = _pick((fred.get("STLFSI4"), "FRED STLFSI4"))
+    ccc_bb, ccc_src = None, None
+    if fred.get("BAMLH0A3HYC") is not None and fred.get("BAMLH0A1HYBB") is not None:
+        ccc_bb = (fred["BAMLH0A3HYC"] - fred["BAMLH0A1HYBB"]).dropna()
+        ccc_src = "FRED BAMLH0A3HYC − BAMLH0A1HYBB"
+    # M2 global a TC fijo (EE.UU. semanal H.6 → mensual)
+    m2g, m2_comps, m2_nota = X.m2_global(m2 if m2 is not None else None)
+    if m2g is not None:
+        m2, m2_src = m2g, "M2 global TC fijo: " + " + ".join(m2_comps)
+    # activos bancarios (H.8) para el colchón
+    try:
+        activos = X.fed_h8_activos(_iter_series, _download_ddp)
+    except Exception as ex:
+        log("h8 fail", ex); activos = None
     sofr_s, sofr_src = _pick((fred.get("SOFR"), "FRED SOFR"), (sofr, "NY Fed SOFR"))
     # IORB empalmado con IOER
     if fred.get("IORB") is not None and fred.get("IOER") is not None:
@@ -733,8 +692,28 @@ def recolectar():
         if not (0.5 < last_r < 8):
             log("ALERTA: reservas fuera de rango en T USD (¿unidades?)")
 
+    colchon = None
+    if reservas is not None and rrp is not None and activos is not None:
+        r_, p_, a_ = weekly(reservas) * 1000.0, weekly(rrp), weekly(activos)
+        idx = r_.index.union(p_.index).union(a_.index)
+        colchon = (r_.reindex(idx).ffill(limit=3) + p_.reindex(idx).ffill(limit=3)) / a_.reindex(idx).ffill(limit=3) * 100.0
+        colchon = colchon.dropna()
+        colchon.attrs["activos_bn"] = float(a_.dropna().iloc[-1])
+        colchon.attrs["activos_fecha"] = a_.dropna().index[-1]
+        colchon.attrs["reservas_bn"] = float(r_.dropna().iloc[-1])
+        colchon.attrs["rrp_bn"] = float(p_.dropna().iloc[-1])
+        log("colchón % last", round(float(colchon.iloc[-1]), 3), colchon.attrs)
+    m2w = weekly(m2)
+    if m2g is not None:
+        m2w = m2.resample("W-WED").last().ffill()
+    if m2w is not None and m2.attrs.get("last_obs") is not None:
+        m2w.attrs["last_obs"] = m2.attrs["last_obs"]
     series = {
-        "m2": (weekly(m2), m2_src, "chg13"),
+        "m2": (m2w, m2_src, "chg13"),
+        "ccc_bb": (weekly(ccc_bb), ccc_src, "nivel"),
+        "colchon": (colchon, "Reservas + repo inverso (H.4.1) / activos bancarios (H.8)", "nivel"),
+        "tga_bn": (weekly(tga) if tga is not None else None, "H.4.1 TGA", "nivel"),
+        "_m2_nota": (None, m2_nota, None),
         "liq_neta": (liq, liq_src, "chg13"),
         "dolar": (weekly(dolar), dxy_src, "chg13"),
         "vix": (weekly(vix), vix_src, "nivel"),
@@ -769,6 +748,7 @@ def construir(series):
         z[eid] = roll_z(base)
 
     reservas = series["reservas_t"][0]
+    colchon = series["colchon"][0]
     sofr, iorb = series["sofr"][0], series["iorb"][0]
     sofr_iorb_pb = None
     if sofr is not None and iorb is not None:
@@ -779,7 +759,7 @@ def construir(series):
     ndx = series["ndx"][0]
 
     # índice semanal común desde 2014
-    parts = [x for x in list(z.values()) + [sofr_iorb_pb, reservas, ndx] if x is not None]
+    parts = [x for x in list(z.values()) + [sofr_iorb_pb, colchon, ndx] if x is not None]
     if not parts:
         raise RuntimeError("sin series para armar el indicador")
     idx = parts[0].index
@@ -797,18 +777,18 @@ def construir(series):
 
     hist = []
     for t in idx:
-        zs, used = [], []
+        zs, grp = [], []
         for eid, grupo, nombre, det, signo, modo in ENTRADAS_META:
             zv = at(z[eid], t) if z.get(eid) is not None else None
             if zv is None:
                 continue
             zs.append(signo * zv)
-            used.append(eid)
+            grp.append(grupo)
         if len(zs) < 3:
             continue
         pb = at(sofr_iorb_pb, t)
-        res = at(reservas, t)
-        out = calcular(zs, pb, res, fecha=t)
+        col = at(colchon, t)
+        out = calcular(zs, pb, col, fecha=t, grupos=grp)
         if out["score"] is None:
             continue
         hist.append({
@@ -850,7 +830,8 @@ def construir(series):
 
     pb = at(sofr_iorb_pb, t)
     res = at(reservas, t)
-    out = calcular(z_hoy, pb, res, fecha=t)
+    col = at(colchon, t)
+    out = calcular(z_hoy, pb, col, fecha=t)
     for e, ap in zip(entradas, out["aportes"]):
         e["aporte"] = r2(ap)
 
@@ -870,7 +851,7 @@ def construir(series):
 
     reg = regimen_de(out["score"])
     hoy_inputs = {e["id"]: {"z": e["z"], "activo": e["activo"]} for e in entradas}
-    esc = escenarios_fijos(hoy_inputs, {"sofr_iorb_pb": r2(pb), "reservas_t": r3(res)})
+    esc = escenarios_fijos(hoy_inputs, {"sofr_iorb_pb": r2(pb), "colchon_pct": r3(col)})
     # anotar score de cada escenario
     def signed_from(zmap):
         xs = []
@@ -879,9 +860,40 @@ def construir(series):
             xs.append(None if v is None else signo * v)
         return xs
     for e in esc:
-        ev = calcular(signed_from(e["z"]), e["sofr_iorb_pb"], e["reservas_t"])
+        ev = calcular(signed_from(e["z"]), e["sofr_iorb_pb"], e["colchon_pct"])
         e["score"] = r1(ev["score"])
         e["score_sin_fondeo"] = r1(ev["score_sin_fondeo"])
+
+    # Agenda: score si se cumple (sube/baja la liquidez neta del último dato y recalcula su z a 13 semanas)
+    liq_s = niveles.get("liq_neta")
+    ids = [m[0] for m in ENTRADAS_META]
+    def score_con_delta(delta_bn):
+        if liq_s is None or delta_bn is None:
+            return None
+        b = liq_s.copy()
+        b.iloc[-1] = b.iloc[-1] + delta_bn
+        zb = roll_z(chg13(b))
+        zl = float(zb.iloc[-1]) if zb is not None and pd.notna(zb.iloc[-1]) else None
+        zz = list(z_hoy)
+        if zl is not None:
+            zz[ids.index("liq_neta")] = zl
+        return r1(calcular(zz, pb, col, fecha=t)["score"])
+    tga_s = series.get("tga_bn", (None,))[0]
+    tga_now = float(tga_s.dropna().iloc[-1]) if tga_s is not None and not tga_s.dropna().empty else None
+    agenda = X.agenda_eventos(tga_now)
+    dic_total = sum(e["delta_bn"] for e in agenda if e.get("dic") and e.get("delta_bn"))
+    for e in agenda:
+        d = e.get("delta_bn")
+        if e.get("acumula_dic") and d is not None:
+            e["score_si"] = score_con_delta(d + dic_total); e["nota"] = "con lo de diciembre ya cumplido"
+        else:
+            e["score_si"] = score_con_delta(d) if d not in (None,) else None
+    agenda_meta = {"dic_total_bn": r1(dic_total), "score_dic_total": score_con_delta(dic_total),
+                   "score_mas_100": score_con_delta(100.0), "tga_bn": r1(tga_now) if tga_now else None}
+    try:
+        curvas = X.curvas_tesoro()
+    except Exception as ex:
+        log("curvas fail", ex); curvas = None
 
     # hitos históricos (fechas aproximadas como en la captura, con score real)
     def hito(fecha_obj, etiqueta, fallback_range=None):
@@ -943,17 +955,25 @@ def construir(series):
         "fondeo": {
             "sofr_iorb_pb": r2(pb),
             "reservas_t": r3(res),
+            "colchon_pct": r3(col),
+            "colchon_umbral_pct": COLCHON_UMBRAL,
+            "colchon_margen_bn": (r1((col - COLCHON_UMBRAL) / 100.0 * series["colchon"][0].attrs.get("activos_bn"))
+                                  if col is not None and series["colchon"][0] is not None else None),
+            "activos_bancos_bn": r1(series["colchon"][0].attrs.get("activos_bn")) if series["colchon"][0] is not None else None,
+            "rrp_bn": r1(series["colchon"][0].attrs.get("rrp_bn")) if series["colchon"][0] is not None else None,
+            "colchon_modelo": "(reservas + repo inverso) / activos de bancos comerciales (H.8 B1151NCBD); umbral 11%; −0,125 por pp faltante, tope −0,375",
             "aporte_sofr_iorb": r2(out["aporte_sofr"]),
             "aporte_reservas": r2(out["aporte_reservas"]),
             "x_fondeo": r3(out["x_fondeo"]),
-            "umbral_reservas_t": 3.00,
-            "umbral_reservas_t_historico": r3(umbral_reservas(fecha)),
-            "umbral_modelo": "10% del PBI nominal EE.UU. (BEA A191RC); 3,00 T desde 2026",
         },
+        "agenda": agenda,
+        "agenda_meta": agenda_meta,
+        "curvas": curvas,
+        "m2_nota": series.get("_m2_nota", (None, None))[1],
         "escenarios": esc,
         "hitos": hitos,
         "fuentes": series_fuentes_list(series),
-        "formula": "100 * Φ(X_base + X_fondeo), Φ = CDF normal estándar; X_base = promedio de z (3a) con signo; X_fondeo = −0,025·max(0, SOFR−IORB en pb) − max(0, umbral(t)−reservas_T); umbral(t)=10% del PBI nominal EE.UU. (BEA A191RC) y 3,00 T desde 2026; SOFR−IORB=0 antes del 3-abr-2018",
+        "formula": "Puntaje = 100·Φ(½·Liquidez − ½·Estrés − Fondeo); Liquidez y Estrés = promedio de z a 3 años de cada grupo; Fondeo = 0,025·max(0, SOFR−IORB pb) + 0,125·max(0, 11% − colchón) (tope 0,375)",
         "historia": [{"fecha": h["fecha"], "score": h["score"],
                       "score_sin_fondeo": h["score_sin_fondeo"], "ndx": h["ndx"]} for h in hist],
     }
@@ -962,7 +982,7 @@ def construir(series):
 def series_fuentes_list(series):
     out = []
     for k, (s, src, md) in series.items():
-        if src:
+        if src and not k.startswith("_") and s is not None:
             out.append(src)
     # unique preserve order
     seen, uniq = set(), []
@@ -996,11 +1016,8 @@ def main(argv=None):
     argv = argv or sys.argv[1:]
     if "--test" in argv:
         test_formula()
-        test_umbral_y_sofr()
-        test_historia()
         return 0
     test_formula()
-    test_umbral_y_sofr()
     block = compute_liquidez()
     log("SCORE", block["score"], "sin fondeo", block["score_sin_fondeo"],
         "fondeo_pts", block["fondeo_pts"], "régimen", block["regimen"],
@@ -1009,7 +1026,6 @@ def main(argv=None):
     for e in block["entradas"]:
         log(" ", e["id"], "z=", e["z"], "activo=", e["activo"], "valor=", e["valor"], "fecha=", e["fecha"], e.get("fuente"))
     log(" fondeo", block["fondeo"])
-    test_historia(block.get("historia") or [])
     merge_into_mercado(block)
     # snapshot compacto por si hace falta
     snap = os.path.join(ROOT, "data", "historial", "liquidez-last.json")

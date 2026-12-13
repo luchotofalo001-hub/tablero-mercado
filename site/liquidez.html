@@ -28,10 +28,15 @@
   <a href="#vista-medidor">Medidor</a>
   <a href="#vista-serie">Serie histórica</a>
   <a href="#vista-sim">Simulador</a>
+  <a href="#vista-agenda">Agenda</a>
+  <a href="#vista-curvas">Curvas</a>
+  <a href="#vista-bonos">Bonos IA</a>
 </nav>
 
 <!-- VISTA 1 -->
 <section class="pipo" id="vista-medidor">
+  <h2 class="liq-h1">Nivel de liquidez global</h2>
+  <p class="v2-lead liq-formula">Puntaje = 100 × Φ(½·Liquidez − ½·Estrés − Fondeo) · escala 0-100 · z-scores a 3 años · Fondeo solo penaliza (SOFR−IORB sobre 0 y falta de colchón de reservas)</p>
   <div class="kpis4" id="v1-kpis"></div>
   <div class="v1-body">
     <div class="tank-col">
@@ -103,7 +108,27 @@
   </div>
 </section>
 
-<p class="sub">Indicador inspirado en el Pipo Score de @Pipo_Bpo. Datos de la Fed, NY Fed y Yahoo Finance. Solo informativo, no es recomendación.</p>
+<section class="pipo" id="vista-agenda">
+  <h2>Agenda de liquidez · Fed y Tesoro</h2>
+  <div class="tscroll" id="agenda"></div>
+  <p class="help" id="agenda-foot"></p>
+</section>
+
+<section class="pipo" id="vista-curvas">
+  <h2>Curvas del Tesoro · al <span id="curvas-fecha">–</span></h2>
+  <div class="tscroll" id="curvas"></div>
+  <p class="help" id="curvas-foot"></p>
+</section>
+
+<section class="pipo" id="vista-bonos">
+  <h2>Spreads de los 24 bonos de crédito de IA · vs 28-sep</h2>
+  <div class="kpis4" id="bonos-kpis"></div>
+  <div class="tscroll" id="bonos"></div>
+  <div id="bonos-bars"></div>
+  <p class="help" id="bonos-foot"></p>
+</section>
+
+<p class="sub">Indicador inspirado en el Pipo Score de @Pipo_Bpo. Datos de la Fed (H.4.1, H.6, H.8, H.10), NY Fed, BCE, BoJ, Tesoro de EE.UU., FRED cuando responde y Yahoo Finance. Solo informativo, no es recomendación.</p>
 </main>
 <script src="comun.js"></script>
 <script src="liquidez.js"></script>

@@ -1,0 +1,242 @@
+{
+ "fecha": "2026-12-11",
+ "col_prev": "25-nov",
+ "col_hoy": "11-dic",
+ "estatico": true,
+ "kpis": {
+  "medio_vs_base": 219,
+  "mediana_vs_base": 222,
+  "cambio_vs_anterior": 2.3,
+  "cambio_nota": "promedio de los 24; 5 sin precio nuevo",
+  "mas_anchos": "13 de 24",
+  "mas_anchos_nota": "5 sin cambio · 6 más ajustados",
+  "mas_lejos": "CRWV 9.25 '30",
+  "mas_lejos_nota": "+436 pb · spread 1.076"
+ },
+ "grupos": [
+  {
+   "id": "cw_propia",
+   "nombre": "CoreWeave, deuda propia",
+   "color": "#e0663f",
+   "base": 755,
+   "previo": 1215,
+   "prev": 1276,
+   "hoy": 1141,
+   "vs_base": 386,
+   "vs_ant": -135
+  },
+  {
+   "id": "cw_inquilino",
+   "nombre": "CoreWeave es el inquilino",
+   "color": "#e8873a",
+   "base": 425,
+   "previo": 575,
+   "prev": 599,
+   "hoy": 639,
+   "vs_base": 214,
+   "vs_ant": 40
+  },
+  {
+   "id": "fluidstack",
+   "nombre": "Fluidstack, respaldo de Google",
+   "color": "#4a7fd0",
+   "base": 228,
+   "previo": 311,
+   "prev": 319,
+   "hoy": 332,
+   "vs_base": 105,
+   "vs_ant": 14
+  },
+  {
+   "id": "nvda_orcl",
+   "nombre": "Nvidia / Oracle",
+   "color": "#8b74d8",
+   "base": 355,
+   "previo": 544,
+   "prev": 563,
+   "hoy": 587,
+   "vs_base": 232,
+   "vs_ant": 25
+  },
+  {
+   "id": "softbank",
+   "nombre": "SoftBank / Jane Street",
+   "color": "#e2b84a",
+   "base": 556,
+   "previo": 752,
+   "prev": 794,
+   "hoy": 879,
+   "vs_base": 323,
+   "vs_ant": 85
+  },
+  {
+   "id": "amzn_meta",
+   "nombre": "Amazon / Meta",
+   "color": "#3fb39a",
+   "base": 218,
+   "previo": 294,
+   "prev": 292,
+   "hoy": 288,
+   "vs_base": 70,
+   "vs_ant": -3
+  },
+  {
+   "id": "total",
+   "nombre": "Los 24 bonos",
+   "total": true,
+   "base": 420,
+   "previo": 612,
+   "prev": 637,
+   "hoy": 639,
+   "vs_base": 219,
+   "vs_ant": 2
+  }
+ ],
+ "bonos": [
+  {
+   "grupo": "cw_propia",
+   "bono": "CRWV 9.25 '30",
+   "vs_base": 436,
+   "hoy": -189
+  },
+  {
+   "grupo": "cw_propia",
+   "bono": "CRWV 9 '31",
+   "vs_base": 397,
+   "hoy": -205
+  },
+  {
+   "grupo": "cw_propia",
+   "bono": "CRWV 9.75 '31",
+   "vs_base": 327,
+   "hoy": -144
+  },
+  {
+   "grupo": "cw_propia",
+   "bono": "CRWV 9.625 '32",
+   "vs_base": 384,
+   "hoy": 0
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "APLD 9.25 '30",
+   "vs_base": 116,
+   "hoy": 7
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "EDGCOM 7.5 '31",
+   "vs_base": 303,
+   "hoy": -26
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "CORZ 7.75 '31",
+   "vs_base": 196,
+   "hoy": 9
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "ELKGVP 7.5 '31",
+   "vs_base": 156,
+   "hoy": 59
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "ELNFOR 7 '31",
+   "vs_base": 159,
+   "hoy": 74
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "GALAXY 9.875 '31",
+   "vs_base": 287,
+   "hoy": 71
+  },
+  {
+   "grupo": "cw_inquilino",
+   "bono": "DDRIVE 8.875 '31",
+   "vs_base": 284,
+   "hoy": 88
+  },
+  {
+   "grupo": "fluidstack",
+   "bono": "WULF 7.75 '30",
+   "vs_base": 43,
+   "hoy": -8
+  },
+  {
+   "grupo": "fluidstack",
+   "bono": "CIFR 7.125 '30",
+   "vs_base": 92,
+   "hoy": 2
+  },
+  {
+   "grupo": "fluidstack",
+   "bono": "FLASHC 7.25 '30",
+   "vs_base": 103,
+   "hoy": 0
+  },
+  {
+   "grupo": "fluidstack",
+   "bono": "MERIDI 6.25 '31",
+   "vs_base": 180,
+   "hoy": 60
+  },
+  {
+   "grupo": "nvda_orcl",
+   "bono": "TRACTC 5.875 '31",
+   "vs_base": 315,
+   "hoy": 35
+  },
+  {
+   "grupo": "nvda_orcl",
+   "bono": "PFORGE 6.75 '31",
+   "vs_base": 107,
+   "hoy": 0
+  },
+  {
+   "grupo": "nvda_orcl",
+   "bono": "TRACTD 6.5 '31",
+   "vs_base": 247,
+   "hoy": 0
+  },
+  {
+   "grupo": "nvda_orcl",
+   "bono": "YNDRDC 6.875 '31",
+   "vs_base": 260,
+   "hoy": 64
+  },
+  {
+   "grupo": "softbank",
+   "bono": "SECMOS 8.875 '31",
+   "vs_base": 286,
+   "hoy": 128
+  },
+  {
+   "grupo": "softbank",
+   "bono": "ZENARC 8.875 '31",
+   "vs_base": 360,
+   "hoy": 41
+  },
+  {
+   "grupo": "amzn_meta",
+   "bono": "BLKPRL 6.125 '31",
+   "vs_base": 42,
+   "hoy": -20
+  },
+  {
+   "grupo": "amzn_meta",
+   "bono": "STNGRY 6 '31",
+   "vs_base": 77,
+   "hoy": 10
+  },
+  {
+   "grupo": "amzn_meta",
+   "bono": "CLSPRK 7.875 '31",
+   "vs_base": 91,
+   "hoy": 0
+  }
+ ],
+ "fuente": "Datos estáticos transcriptos del hilo de @Pipo_Bpo del 13-dic-2026 (FINRA TRACE, cierre del 11-dic, 18:53 ET). No hay fuente gratuita automatizable de TRACE: se actualiza a mano. Promedios simples, sin ponderar por tamaño ni plazo; base 28-sep elegida por el autor. Un cambio de 0 en un bono ilíquido suele significar que no operó."
+}

@@ -157,3 +157,36 @@
 #tankWave path:nth-child(2){animation:waveShift 3.6s linear infinite}
 @keyframes waveShift{50%{opacity:.16}100%{opacity:.08}}
 @media (prefers-reduced-motion:reduce){#tankWave path{animation:none}}
+
+/* Agenda / curvas / bonos IA */
+.liq-h1{font-size:28px;font-weight:800;letter-spacing:-.01em;color:var(--pipo-tx);margin:0 0 4px;text-transform:none}
+.liq-formula{margin-bottom:14px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ptab{width:100%;border-collapse:collapse;font-size:13px;color:var(--pipo-tx);font-family:ui-monospace,Menlo,monospace}
+.ptab th{font-weight:500;color:var(--pipo-mu);text-align:left;padding:8px 10px;border-bottom:1px solid var(--pipo-line);font-size:12px;vertical-align:bottom}
+.ptab td{padding:9px 10px;border-bottom:1px solid var(--pipo-line);vertical-align:top;line-height:1.35}
+.ptab .r{text-align:right;white-space:nowrap}
+.ptab td.neg,.bv .neg{color:#e8704a}
+.bv .pos{color:#4cc3a0}
+.ptab tr.tot td{font-weight:700}
+.ptab .sq{display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:2px}
+#vista-curvas .ptab td:last-child{min-width:220px}
+#vista-agenda .ptab td:nth-child(2){min-width:200px}
+.kpi-n{display:block;font-size:11px;color:var(--pipo-mu);margin-top:2px}
+.bars-h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--pipo-mu);margin:18px 0 4px}
+.bars-g{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--pipo-mu);margin:10px 0 3px}
+.bb{display:grid;grid-template-columns:120px 1fr 150px;gap:8px;align-items:center;font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--pipo-tx);margin:2px 0}
+.bb .bt{height:10px;background:rgba(255,255,255,.04);border-radius:2px;overflow:hidden}
+.bb .bt i{display:block;height:100%}
+.bb .bv{color:var(--pipo-mu);white-space:nowrap}
+@media (max-width:560px){
+  .bb{grid-template-columns:92px 1fr;font-size:11px}
+  .bb .bv{grid-column:1/-1;padding-left:92px;margin-top:-2px}
+  .ptab{font-size:12px}
+  .liq-h1{font-size:22px}
+}
+.pipo .ptab th,.pipo .ptab thead tr{background:transparent!important;color:var(--pipo-mu)!important;position:static}
+.pipo .ptab td,.pipo .ptab th{text-align:left}
+.pipo .ptab td.r,.pipo .ptab th.r{text-align:right}
+.pipo h2.liq-h1{font-size:28px;letter-spacing:-.01em;text-transform:none;color:var(--pipo-tx);font-weight:800}
+@media (max-width:560px){.pipo h2.liq-h1{font-size:22px}.ptab td,.ptab th{padding:7px 6px}}

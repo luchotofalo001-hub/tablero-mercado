@@ -1,36 +1,36 @@
 {
-  "actualizado": "2026-11-24T04:05:46Z",
-  "fecha": "2026-11-24",
-  "score": 19.1,
-  "score_sin_fondeo": 20.5,
-  "fondeo_pts": -1.4,
-  "regimen": "Sequía",
-  "titulo": "SEQUÍA DE LIQUIDEZ",
-  "subtitulo": "Banda más baja · 0.9 pts bajo ajuste",
-  "al_proximo_regimen": 0.9,
-  "a_neutral": 20.9,
-  "x_base": -0.825,
-  "x_fondeo": -0.05,
-  "x_total": -0.875,
+  "actualizado": "2026-12-13T22:55:40Z",
+  "fecha": "2026-12-13",
+  "score": 25.0,
+  "score_sin_fondeo": 25.0,
+  "fondeo_pts": 0.0,
+  "regimen": "Ajuste",
+  "titulo": "AJUSTE DE LIQUIDEZ",
+  "subtitulo": "Entre 20 y 40 · 15.0 pts bajo neutral",
+  "al_proximo_regimen": 15.0,
+  "a_neutral": 15.0,
+  "x_base": -0.675,
+  "x_fondeo": -0.0,
+  "x_total": -0.675,
   "n_entradas": 5,
-  "correl_13s": 0.45,
-  "ndx_ultimo": 26746.1,
-  "ndx_fecha": "2026-11-24",
+  "correl_13s": 0.57,
+  "ndx_ultimo": 26312.8,
+  "ndx_fecha": "2026-12-13",
   "entradas": [
     {
       "id": "m2",
       "grupo": "liquidez",
-      "nombre": "M2 de EE.UU. (sustituye al M2 global)",
-      "detalle": "Variación a 13 semanas · M2 global en dólares pendiente",
+      "nombre": "M2 global aprox. a tipo de cambio fijo (EE.UU. + zona euro + China + Japón)",
+      "detalle": "Variación a 13 semanas · Fed H.6, BCE, BoJ, NBS · TC fijo 2024",
       "signo": 1,
       "modo": "chg13",
       "activo": true,
-      "z": 0.49,
-      "valor": 23508.0,
-      "fecha": "2026-10-05",
-      "fuente": "Fed H.6 M2 NSA semanal",
+      "z": 0.12,
+      "valor": 49883.59,
+      "fecha": "2026-10-31",
+      "fuente": "M2 global TC fijo: EE.UU. + zona euro + Japón",
       "manual": false,
-      "aporte": 0.1
+      "aporte": 0.02
     },
     {
       "id": "liq_neta",
@@ -40,12 +40,12 @@
       "signo": 1,
       "modo": "chg13",
       "activo": true,
-      "z": 0.32,
-      "valor": 5848.81,
-      "fecha": "2026-11-18",
+      "z": 0.24,
+      "valor": 5919.8,
+      "fecha": "2026-12-09",
       "fuente": "WALCL − WTREGEN − RRPONTSYD (billions USD)",
       "manual": false,
-      "aporte": 0.06
+      "aporte": 0.04
     },
     {
       "id": "dolar",
@@ -55,12 +55,12 @@
       "signo": -1,
       "modo": "chg13",
       "activo": true,
-      "z": 1.93,
-      "valor": 123.6,
-      "fecha": "2026-11-20",
+      "z": 2.4,
+      "valor": 124.59,
+      "fecha": "2026-12-04",
       "fuente": "Fed H.10 BRD",
       "manual": false,
-      "aporte": -0.39
+      "aporte": -0.4
     },
     {
       "id": "amplitud",
@@ -85,12 +85,12 @@
       "signo": -1,
       "modo": "nivel",
       "activo": true,
-      "z": 2.41,
-      "valor": 26.62,
-      "fecha": "2026-11-23",
+      "z": 1.49,
+      "valor": 23.25,
+      "fecha": "2026-12-11",
       "fuente": "Yahoo ^VIX",
       "manual": false,
-      "aporte": -0.48
+      "aporte": -0.37
     },
     {
       "id": "move",
@@ -100,18 +100,33 @@
       "signo": -1,
       "modo": "nivel",
       "activo": true,
-      "z": 0.59,
-      "valor": 100.91,
-      "fecha": "2026-11-23",
+      "z": -0.15,
+      "valor": 87.59,
+      "fecha": "2026-12-11",
       "fuente": "Yahoo ^MOVE",
       "manual": false,
-      "aporte": -0.12
+      "aporte": 0.04
     },
     {
       "id": "hy",
       "grupo": "estres",
       "nombre": "Spreads de crédito high yield",
       "detalle": "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2). Si no hay dato, queda fuera del promedio",
+      "signo": -1,
+      "modo": "nivel",
+      "activo": false,
+      "z": null,
+      "valor": null,
+      "fecha": null,
+      "fuente": null,
+      "manual": false,
+      "aporte": null
+    },
+    {
+      "id": "ccc_bb",
+      "grupo": "estres",
+      "nombre": "Crédito de peor calidad (CCC menos BB)",
+      "detalle": "ICE BofA CCC − BB OAS (FRED BAMLH0A3HYC − BAMLH0A1HYBB)",
       "signo": -1,
       "modo": "nivel",
       "activo": false,
@@ -139,35 +154,170 @@
     }
   ],
   "fondeo": {
-    "sofr_iorb_pb": 2.0,
-    "reservas_t": 3.002,
-    "aporte_sofr_iorb": -0.05,
+    "sofr_iorb_pb": 0.0,
+    "reservas_t": 3.043,
+    "colchon_pct": 11.564,
+    "colchon_umbral_pct": 11.0,
+    "colchon_margen_bn": 148.4,
+    "activos_bancos_bn": 26316.5,
+    "rrp_bn": 0.3,
+    "colchon_modelo": "(reservas + repo inverso) / activos de bancos comerciales (H.8 B1151NCBD); umbral 11%; −0,125 por pp faltante, tope −0,375",
+    "aporte_sofr_iorb": -0.0,
     "aporte_reservas": -0.0,
-    "x_fondeo": -0.05,
-    "umbral_reservas_t": 3.0,
-    "umbral_reservas_t_historico": 3.0,
-    "umbral_modelo": "10% del PBI nominal EE.UU. (BEA A191RC); 3,00 T desde 2026"
+    "x_fondeo": -0.0
   },
+  "agenda": [
+    {
+      "fecha": "14-dic → 14-ene",
+      "evento": "Fed: compras de letras (RMP) ~US$10.000M; reinversión ~US$12.400M",
+      "delta_bn": 10.0,
+      "texto_delta": "+10.000M",
+      "estado": "Verificado (NY Fed)",
+      "dic": true,
+      "score_si": 25.3
+    },
+    {
+      "fecha": "15-dic",
+      "evento": "Vencimiento de impuestos de empresas: la TGA sube unos días",
+      "delta_bn": null,
+      "texto_delta": "resta, sin monto",
+      "estado": "Estimado",
+      "score_si": null
+    },
+    {
+      "fecha": "16-dic",
+      "evento": "Tesoro: recompra de manejo de caja, hasta US$12.500M (1 mes a 2 años)",
+      "delta_bn": 12.5,
+      "texto_delta": "hasta +12.500M",
+      "estado": "Tentativo (Tesoro)",
+      "dic": true,
+      "score_si": 25.4
+    },
+    {
+      "fecha": "17 y 22-dic",
+      "evento": "Tesoro: recompras de soporte de liquidez, hasta US$4.000M y US$6.000M",
+      "delta_bn": 0.0,
+      "texto_delta": "≈ 0",
+      "estado": "Tentativo (Tesoro)",
+      "score_si": 25.0
+    },
+    {
+      "fecha": "~30-dic",
+      "evento": "Minutas del FOMC de diciembre",
+      "delta_bn": null,
+      "texto_delta": "sin efecto directo",
+      "estado": "Fecha estimada",
+      "score_si": null
+    },
+    {
+      "fecha": "31-dic",
+      "evento": "TGA al objetivo del Tesoro: US$850.000M (US$805.541M al DTS 10-dic); el repo inverso suele subir en el cierre de año",
+      "delta_bn": -44.5,
+      "texto_delta": "-44.500M",
+      "estado": "Supuesto oficial (Tesoro)",
+      "dic": true,
+      "score_si": 23.6
+    },
+    {
+      "fecha": "26-27-ene",
+      "evento": "FOMC: decisión de tasas y ritmo de RMP",
+      "delta_bn": null,
+      "texto_delta": "según decisión",
+      "estado": "Fecha oficial (Fed)",
+      "score_si": null
+    },
+    {
+      "fecha": "31-mar",
+      "evento": "TGA al objetivo de US$1 billón",
+      "delta_bn": -150.0,
+      "texto_delta": "−150.000M",
+      "estado": "Supuesto oficial (Tesoro)",
+      "acumula_dic": true,
+      "score_si": 19.9,
+      "nota": "con lo de diciembre ya cumplido"
+    }
+  ],
+  "agenda_meta": {
+    "dic_total_bn": -22.0,
+    "score_dic_total": 24.3,
+    "score_mas_100": 28.2,
+    "tga_bn": 823.0
+  },
+  "curvas": {
+    "fecha": "2026-12-11",
+    "spreads": [
+      {
+        "spread": "2s5s",
+        "nivel_pb": -1,
+        "chg_1s": -7,
+        "chg_13s": -16,
+        "estado": "Se invirtió esta semana (11-dic). La inversión larga anterior fue de jul-2022 a oct-2024 (120 semanas, mínimo -74 pb).",
+        "invertida": true
+      },
+      {
+        "spread": "2s10s",
+        "nivel_pb": 14,
+        "chg_1s": -8,
+        "chg_13s": -19,
+        "estado": "Positiva desde ago-2024. Estuvo invertida de jul-2022 a ago-2024 (112 semanas, mínimo -106 pb).",
+        "invertida": false
+      },
+      {
+        "spread": "3m10y",
+        "nivel_pb": 51,
+        "chg_1s": -16,
+        "chg_13s": -38,
+        "estado": "Positiva desde sep-2025. Estuvo invertida de oct-2022 a dic-2024 (111 semanas, mínimo -182 pb).",
+        "invertida": false
+      },
+      {
+        "spread": "5s30s",
+        "nivel_pb": 53,
+        "chg_1s": 1,
+        "chg_13s": -4,
+        "estado": "Positiva desde sep-2023.",
+        "invertida": false
+      },
+      {
+        "spread": "10s30s",
+        "nivel_pb": 38,
+        "chg_1s": 2,
+        "chg_13s": -1,
+        "estado": "Positiva desde jul-2023.",
+        "invertida": false
+      }
+    ],
+    "tasas": {
+      "3m": 4.37,
+      "2y": 4.74,
+      "5y": 4.73,
+      "10y": 4.88,
+      "30y": 5.26
+    },
+    "fuente": "U.S. Treasury · Daily Treasury Par Yield Curve Rates (cierres de viernes)"
+  },
+  "m2_nota": "China sin dato fresco (último 02-2026); queda fuera",
   "escenarios": [
     {
       "id": "hoy",
       "nombre": "Hoy",
       "descripcion": "z-scores calculados en la ventana móvil de 3 años",
       "z": {
-        "m2": 0.49,
-        "liq_neta": 0.32,
-        "dolar": 1.93,
+        "m2": 0.12,
+        "liq_neta": 0.24,
+        "dolar": 2.4,
         "amplitud": null,
-        "vix": 2.41,
-        "move": 0.59,
+        "vix": 1.49,
+        "move": -0.15,
         "hy": null,
+        "ccc_bb": null,
         "stlfsi": null
       },
-      "sofr_iorb_pb": 2.0,
-      "reservas_t": 3.002,
+      "sofr_iorb_pb": 0.0,
+      "colchon_pct": 11.564,
       "nota": "valores en vivo",
-      "score": 19.1,
-      "score_sin_fondeo": 20.5
+      "score": 25.0,
+      "score_sin_fondeo": 25.0
     },
     {
       "id": "agresivo_y_desordenado",
@@ -184,10 +334,10 @@
         "stlfsi": 0.3
       },
       "sofr_iorb_pb": 50.0,
-      "reservas_t": 2.95,
+      "colchon_pct": 10.2,
       "nota": null,
       "score": 2.0,
-      "score_sin_fondeo": 22.4
+      "score_sin_fondeo": 23.8
     },
     {
       "id": "una_y_listo",
@@ -203,10 +353,10 @@
         "hy": null,
         "stlfsi": -1.13
       },
-      "sofr_iorb_pb": 2.0,
-      "reservas_t": 2.98,
+      "sofr_iorb_pb": 1.0,
+      "colchon_pct": 11.06,
       "nota": null,
-      "score": 21.5,
+      "score": 22.9,
       "score_sin_fondeo": 23.6
     },
     {
@@ -224,7 +374,7 @@
         "stlfsi": -1.13
       },
       "sofr_iorb_pb": 0.0,
-      "reservas_t": 3.1,
+      "colchon_pct": 11.5,
       "nota": null,
       "score": 40.0,
       "score_sin_fondeo": 40.0
@@ -244,7 +394,7 @@
         "stlfsi": -0.8
       },
       "sofr_iorb_pb": 0.0,
-      "reservas_t": 3.2,
+      "colchon_pct": 12.0,
       "nota": null,
       "score": 59.2,
       "score_sin_fondeo": 59.2
@@ -252,13 +402,13 @@
   ],
   "hitos": [
     {
-      "fecha": "2017-06-14",
-      "score": 71.3,
+      "fecha": "2017-07-05",
+      "score": 67.8,
       "etiqueta": "2017: Pipo Score 60-75"
     },
     {
       "fecha": "2020-03-11",
-      "score": 0.2,
+      "score": 0.0,
       "etiqueta": "Mar 2020: Pipo Score ~5"
     },
     {
@@ -267,13 +417,15 @@
       "etiqueta": "Pisos 2022: Pipo Score < 20"
     },
     {
-      "fecha": "2026-11-24",
-      "score": 19.1,
+      "fecha": "2026-12-13",
+      "score": 25.0,
       "etiqueta": "Hoy"
     }
   ],
   "fuentes": [
-    "Fed H.6 M2 NSA semanal",
+    "M2 global TC fijo: EE.UU. + zona euro + Japón",
+    "Reservas + repo inverso (H.4.1) / activos bancarios (H.8)",
+    "H.4.1 TGA",
     "WALCL − WTREGEN − RRPONTSYD (billions USD)",
     "Fed H.10 BRD",
     "Yahoo ^VIX",
@@ -283,6 +435,6 @@
     "Fed PRates IORB+IOER",
     "Yahoo ^NDX"
   ],
-  "formula": "100 * Φ(X_base + X_fondeo), Φ = CDF normal estándar; X_base = promedio de z (3a) con signo; X_fondeo = −0,025·max(0, SOFR−IORB en pb) − max(0, umbral(t)−reservas_T); umbral(t)=10% del PBI nominal EE.UU. (BEA A191RC) y 3,00 T desde 2026; SOFR−IORB=0 antes del 3-abr-2018",
-  "historia_n": 674
+  "formula": "Puntaje = 100·Φ(½·Liquidez − ½·Estrés − Fondeo); Liquidez y Estrés = promedio de z a 3 años de cada grupo; Fondeo = 0,025·max(0, SOFR−IORB pb) + 0,125·max(0, 11% − colchón) (tope 0,375)",
+  "historia_n": 677
 }

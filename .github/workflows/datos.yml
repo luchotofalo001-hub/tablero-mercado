@@ -17,6 +17,8 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install yfinance pandas lxml requests
       - run: python scripts/build_data.py
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       - name: Catálogo de bonos (data912 + BYMA + BCRA) para la app Finanzas
         if: github.event.schedule != '*/30 14-20 * * 1-5'
         timeout-minutes: 8
