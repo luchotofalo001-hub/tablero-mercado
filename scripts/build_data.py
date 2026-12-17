@@ -26,7 +26,19 @@ ALIAS = {"BRKB":"BRK-B","DISN":"DIS","NOKA":"NOK","BBV":"BBVA","AKO.B":"AKO-B","
 TAPE = ["SPY","QQQ","AAPL","MSFT","NVDA","AMZN","GOOGL","META","TSLA","AVGO","MELI","YPF","GGAL","VIST","BMA","PAM"]
 
 # ---------- Universo ----------
-nq = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true", headers=UA, timeout=60).json()["data"]["rows"]
+nq = None
+for intento in range(2):
+    try:
+        nq = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true", headers=UA, timeout=30).json()["data"]["rows"]
+        break
+    except Exception as ex: log("nasdaq screener", intento, ex)
+if not nq:  # Nasdaq caído: usar nombre/sector/industria/cap de la última publicación
+    _rev = {v: k for k, v in SECES.items()}
+    nq = [{"symbol": a["t"], "name": a.get("n") or a["t"], "sector": _rev.get(a.get("sec"), ""),
+           "industry": a.get("ind") or "", "marketCap": (a.get("cap") or 0) * 1e9}
+          for a in jload(OUT + "mercado.json", {}).get("acciones", [])]
+    log("nasdaq screener: uso datos previos", len(nq))
+    if not nq: sys.exit("sin screener de Nasdaq ni datos previos")
 NQ = {x["symbol"].replace("/", "-").strip(): x for x in nq}
 cache = jload(HIST + "cedears.json", [])
 try:
@@ -49,6 +61,9 @@ M = {t: meta(t) for t in univ}
 
 # ---------- Precios ----------
 raw = yf.download(univ + list(ETFS) + ["SPY", "QQQ"], period="2y", interval="1d", auto_adjust=True, progress=False, threads=True, group_by="column")
+# descartar una última rueda sin cierres (evita chg 0 % por ffill)
+while len(raw) > 2 and raw["Close"].iloc[-1].notna().sum() < 0.5 * raw["Close"].iloc[-2].notna().sum():
+    log("descarto última fila sin cierres", raw.index[-1]); raw = raw.iloc[:-1]
 C, H, L, V = (raw[k].ffill(limit=3) for k in ("Close", "High", "Low", "Volume"))
 C = C.dropna(how="all"); H, L, V = H.loc[C.index], L.loc[C.index], V.loc[C.index]
 univ = [t for t in univ if t in C and C[t].notna().sum() > 60]
