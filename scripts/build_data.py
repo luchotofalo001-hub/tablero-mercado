@@ -61,6 +61,10 @@ M = {t: meta(t) for t in univ}
 
 # ---------- Precios ----------
 raw = yf.download(univ + list(ETFS) + ["SPY", "QQQ"], period="2y", interval="1d", auto_adjust=True, progress=False, threads=True, group_by="column")
+for _ in range(2):  # yfinance a veces falla un ticker ("database is locked"): reintentar si falta SPY o QQQ
+    if all(t in raw["Close"] and raw["Close"][t].notna().sum() > 60 for t in ("SPY", "QQQ")): break
+    log("reintento descarga: falta SPY o QQQ")
+    raw = yf.download(univ + list(ETFS) + ["SPY", "QQQ"], period="2y", interval="1d", auto_adjust=True, progress=False, threads=False, group_by="column")
 # descartar una última rueda sin cierres (evita chg 0 % por ffill)
 while len(raw) > 2 and raw["Close"].iloc[-1].notna().sum() < 0.5 * raw["Close"].iloc[-2].notna().sum():
     log("descarto última fila sin cierres", raw.index[-1]); raw = raw.iloc[:-1]
@@ -236,7 +240,9 @@ KEY = {"CPI": "Inflación (CPI)", "Consumer Price Index": "Inflación (CPI)", "F
        "Nonfarm Payrolls": "Empleo (NFP)", "PCE": "Inflación PCE", "GDP": "PBI", "Unemployment Rate": "Desempleo", "PPI": "Inflación mayorista (PPI)"}
 HORA = {"time-pre-market": "antes de abrir", "time-after-hours": "después del cierre"}
 dias = sorted({lunes + dt.timedelta(days=i) for i in range(5)} | {hoyd + dt.timedelta(days=i) for i in range(29)})
+nq_caido = False
 for d0 in dias:
+    if nq_caido: break
     d = d0.isoformat()
     try:
         rows = (requests.get(f"https://api.nasdaq.com/api/calendar/earnings?date={d}", headers=UA, timeout=20).json().get("data") or {}).get("rows") or []
@@ -246,7 +252,9 @@ for d0 in dias:
                 e = {"fecha": d, "t": t, "n": M[t]["n"], "cap": M[t]["cap"], "hora": HORA.get(x.get("time"), "")}
                 if lunes <= d0 <= lunes + dt.timedelta(days=4): bal.append(e)
                 if hoyd <= d0 <= hoyd + dt.timedelta(days=28): prox.append(e)
-    except Exception as ex: log("earn", d, ex)
+    except Exception as ex:
+        log("earn", d, ex)
+        if isinstance(ex, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)): nq_caido = True; continue
     if lunes <= d0 <= lunes + dt.timedelta(days=4):
         try:
             for x in (requests.get(f"https://api.nasdaq.com/api/calendar/economicevents?date={d}", headers=UA, timeout=20).json().get("data") or {}).get("rows") or []:
@@ -254,6 +262,11 @@ for d0 in dias:
                 for k, v in KEY.items():
                     if k.lower() in x["eventName"].lower(): macro.append({"fecha": d, "hora": x.get("gmt", ""), "ev": v, "orig": x["eventName"]}); break
         except Exception as ex: log("eco", d, ex)
+if nq_caido:  # Nasdaq caído: conservar balances y macro de la última publicación
+    _prev = jload(OUT + "mercado.json", {})
+    prox = [e for e in _prev.get("proximos_earnings", []) if e.get("t") in U]
+    bal = (_prev.get("eventos") or {}).get("balances", []); macro = (_prev.get("eventos") or {}).get("macro", [])
+    log("calendarios Nasdaq: uso datos previos", len(prox), len(bal), len(macro))
 bal = sorted(sorted(bal, key=lambda x: -x["cap"])[:25], key=lambda x: x["fecha"])
 prox = sorted(prox, key=lambda x: (x["fecha"], -x["cap"]))
 for e in prox:
